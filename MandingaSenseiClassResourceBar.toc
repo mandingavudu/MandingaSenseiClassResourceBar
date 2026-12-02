@@ -16,4 +16,3 @@
 embeds.xml
 
 MandingaSenseiClassResourceBar.xml
-
