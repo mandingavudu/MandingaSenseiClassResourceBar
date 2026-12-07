@@ -235,9 +235,15 @@ function SecondaryResourceBarMixin:GetTagValues(resource, max, current, precisio
     if resource == "STAGGER" then
         if not self._staggerAbbreviation then
             self._staggerAbbreviation = { config = CreateAbbreviateConfig({
-                { breakpoint = 1000000000, abbreviation = "THIRD_NUMBER_CAP_NO_SPACE", abbreviationIsGlobal = true, significandDivisor = 1000000000, fractionDivisor = 1 },
-                { breakpoint = 1000000, abbreviation = "SECOND_NUMBER_CAP_NO_SPACE", abbreviationIsGlobal = true, significandDivisor = 1000000, fractionDivisor = 1 },
-                { breakpoint = 1000, abbreviation = "FIRST_NUMBER_CAP_NO_SPACE", abbreviationIsGlobal = true, significandDivisor = 1000, fractionDivisor = 1 },
+                { breakpoint = 1e11, abbreviation = "B", abbreviationIsGlobal = false, significandDivisor = 1e9, fractionDivisor = 1 },
+                { breakpoint = 1e10, abbreviation = "B", abbreviationIsGlobal = false, significandDivisor = 1e8, fractionDivisor = 10 },
+                { breakpoint = 1e9, abbreviation = "B", abbreviationIsGlobal = false, significandDivisor = 1e7, fractionDivisor = 100 },
+                { breakpoint = 1e8, abbreviation = "M", abbreviationIsGlobal = false, significandDivisor = 1e6, fractionDivisor = 1 },
+                { breakpoint = 1e7, abbreviation = "M", abbreviationIsGlobal = false, significandDivisor = 1e5, fractionDivisor = 10 },
+                { breakpoint = 1e6, abbreviation = "M", abbreviationIsGlobal = false, significandDivisor = 1e4, fractionDivisor = 100 },
+                { breakpoint = 1e5, abbreviation = "K", abbreviationIsGlobal = false, significandDivisor = 1e3, fractionDivisor = 1 },
+                { breakpoint = 1e4, abbreviation = "K", abbreviationIsGlobal = false, significandDivisor = 1e2, fractionDivisor = 10 },
+                { breakpoint = 1e3, abbreviation = "K", abbreviationIsGlobal = false, significandDivisor = 1e1, fractionDivisor = 100 },
             }) }
         end
         local currentStr = AbbreviateNumbers(current, self._staggerAbbreviation)
