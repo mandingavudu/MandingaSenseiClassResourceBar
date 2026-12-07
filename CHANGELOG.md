@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.1
+
+- update Retail interface versions (#43)
+- show three significant digits on the stagger bar (#45)
+
 ## 2.5.0
 
 - Add a Brewmaster Stagger overflow layer above 100% of maximum health, with three configurable color bands up to 1000%. The Stagger bar shows abbreviated amounts and a whole-number percentage whenever the bar is visible.
