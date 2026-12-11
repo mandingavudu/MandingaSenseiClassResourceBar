@@ -87,9 +87,13 @@ local function hideZeroTextLayer(layer)
     end
 end
 
-local function createVengeanceZeroTextLayer(bar, text, fontSize, createText)
+local function createZeroTextLayer(bar, text, fontSize, createText, phases)
     if not (bar.Frame.SetIsFrameBuffer and bar.Frame.SetFlattensRenderLayers) then return end
 
+    local auraIDs = {}
+    for _, phase in ipairs(phases) do
+        auraIDs[phase.id] = true
+    end
     local anchor = bar.TextFrame
     local padding = fontSize + 4
     local width, height = anchor:GetSize()
@@ -103,8 +107,8 @@ local function createVengeanceZeroTextLayer(bar, text, fontSize, createText)
 
     local container = CreateFrame("AuraContainer", nil, frame, "CustomAuraContainerTemplate")
     container:SetPoint("CENTER", frame, "CENTER")
-    container:AddAuraSlot("clearVengeanceZeroText", "HELPFUL|PLAYER", {
-        candidateFilters = { includeSpellIDs = { [GROUND_SOULS_AURA_ID] = true } },
+    container:AddAuraSlot("clearZeroText", "HELPFUL|PLAYER", {
+        candidateFilters = { includeSpellIDs = auraIDs },
         initializeFrame = function(button)
             button:SetAllPoints(frame)
             button:SetFrameLevel(frame:GetFrameLevel() + 1)
@@ -485,17 +489,31 @@ function AuraStackBar:Update(bar, layoutName)
         return text
     end
 
+    local function formatStackText(current)
+        local tags = bar:GetTagValues(resource, maximum, current, precision)
+        return (template:gsub("%[.-%]", function(tag)
+            return tags[tag] and tags[tag]() or ""
+        end))
+    end
+
+    local auraID = artOfTheGlaive and ART_OF_THE_GLAIVE_AURA_ID or vengeanceSouls and GROUND_SOULS_AURA_ID or boneShield and 195181
+        or lesserGhouls and 1254252 or resource == "COUP_DE_GRACE" and 441786 or VOID_GROUND_SOULS_AURA_ID
+    local phases = rollTheBones and rollTheBonesPhases or voidfall and {
+        { id = 1256301 }, { id = 1256302, value = maximum, glow = true },
+    } or { { id = auraID } }
     local container
     local zeroText
     local initialized = false
     local ok, err = pcall(function()
         local formatter
-        if not rollTheBones and showText then
-            local binding = getTextBinding(bar, template, resource, maximum, precision)
-            if not vengeanceSouls or binding.format ~= "" then
-                formatter = C_StringUtil.CreateNumericRuleFormatter()
-                formatter:SetBreakpoints({binding})
-                if vengeanceSouls then zeroText = formatter:FormatNumber(0) end
+        if showText then
+            zeroText = formatStackText(0)
+            if not rollTheBones then
+                local binding = getTextBinding(bar, template, resource, maximum, precision)
+                if not vengeanceSouls or binding.format ~= "" then
+                    formatter = C_StringUtil.CreateNumericRuleFormatter()
+                    formatter:SetBreakpoints({binding})
+                end
             end
         end
         container = CreateFrame("AuraContainer", nil, bar.Frame, "CustomAuraContainerTemplate")
@@ -503,11 +521,6 @@ function AuraStackBar:Update(bar, layoutName)
         container:SetSize(width, height)
         container:SetFrameStrata(strata)
         container:SetFrameLevel(level)
-        local auraID = artOfTheGlaive and ART_OF_THE_GLAIVE_AURA_ID or vengeanceSouls and GROUND_SOULS_AURA_ID or boneShield and 195181
-            or lesserGhouls and 1254252 or resource == "COUP_DE_GRACE" and 441786 or VOID_GROUND_SOULS_AURA_ID
-        local phases = rollTheBones and rollTheBonesPhases or voidfall and {
-            { id = 1256301 }, { id = 1256302, value = maximum, glow = true },
-        } or { { id = auraID } }
         for index, phase in ipairs(phases) do
         container:AddAuraSlot("resourceStacks" .. index, "HELPFUL|PLAYER", {
             candidateFilters = { includeSpellIDs = { [phase.id] = true } },
@@ -549,11 +562,7 @@ function AuraStackBar:Update(bar, layoutName)
                             or (bar._groundSoulIndicators.glow:GetFrameLevel() + 1)))
                     local text = createText(textFrame, textFrame)
                     if phase.value then
-                        local tags = bar:GetTagValues(resource, maximum, phase.value, precision)
-                        local value = template:gsub("%[.-%]", function(tag)
-                            return tags[tag] and tags[tag]() or ""
-                        end)
-                        text:SetText(value)
+                        text:SetText(formatStackText(phase.value))
                     else
                         button:SetApplicationCount(text, { formatter = formatter })
                     end
@@ -581,15 +590,15 @@ function AuraStackBar:Update(bar, layoutName)
     end
     retire(bar._auraStackContainer)
     bar._auraStackContainer = container
-    local oldZeroLayer = bar._vengeanceZeroTextLayer
+    local oldZeroLayer = bar._auraStackZeroTextLayer
     if oldZeroLayer then
         hideZeroTextLayer(oldZeroLayer)
         retire(oldZeroLayer.container)
-        bar._vengeanceZeroTextLayer = nil
+        bar._auraStackZeroTextLayer = nil
     end
     if zeroText and zeroText ~= "" then
-        local zeroOK, zeroLayer = pcall(createVengeanceZeroTextLayer, bar, zeroText, size, createText)
-        if zeroOK then bar._vengeanceZeroTextLayer = zeroLayer end
+        local zeroOK, zeroLayer = pcall(createZeroTextLayer, bar, zeroText, size, createText, phases)
+        if zeroOK then bar._auraStackZeroTextLayer = zeroLayer end
     end
     if bar._rollTheBonesGlow then
         retire(bar._rollTheBonesGlow.container)
@@ -605,7 +614,7 @@ function AuraStackBar:Hide(bar)
     if bar._auraStackContainer then bar._auraStackContainer:Hide() end
     if bar._rollTheBonesGlow then bar._rollTheBonesGlow.frame:Hide() end
     if bar._reaversGlaiveGlow then bar._reaversGlaiveGlow:Hide() end
-    hideZeroTextLayer(bar._vengeanceZeroTextLayer)
+    hideZeroTextLayer(bar._auraStackZeroTextLayer)
 end
 
 function AuraStackBar:Show(bar)
@@ -614,7 +623,7 @@ function AuraStackBar:Show(bar)
     end
     if bar._auraStackContainer then bar._auraStackContainer:Show() end
     if bar._rollTheBonesGlow then bar._rollTheBonesGlow.frame:Show() end
-    local zeroLayer = bar._vengeanceZeroTextLayer
+    local zeroLayer = bar._auraStackZeroTextLayer
     if zeroLayer and not zeroLayer.frame:IsShown() then
         zeroLayer.frame:SetIsFrameBuffer(true)
         zeroLayer.frame:Show()
