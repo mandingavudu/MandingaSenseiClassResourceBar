@@ -6,6 +6,7 @@ AuraStackBar.GROUND_SOUL_MAX = 10
 AuraStackBar.VENGEANCE_SOUL_MAX = 6
 
 local KEEP_IT_ROLLING_SPELL_ID = 381989
+local SHIELD_OF_THE_RIGHTEOUS_AURA_ID = 132403
 local ART_OF_THE_GLAIVE_AURA_ID = 444661
 local GROUND_SOULS_AURA_ID = 203981
 local VOID_GROUND_SOULS_AURA_ID = 1245577
@@ -42,7 +43,6 @@ end
 -- The engine performs percentage arithmetic on the restricted aura count.
 local function getTextBinding(bar, template, resource, maximum, precision)
     local tags = bar:GetTagValues(resource, maximum, 0, precision)
-    local duration = resource == "SHIELD_OF_THE_RIGHTEOUS"
     local components = {}
     local format = template:gsub("%%", "%%%%"):gsub("%[.-%]", function(tag)
         if tag == "[percent]" and resource == "SOUL_FRAGMENTS_VENGEANCE" then
@@ -52,16 +52,44 @@ local function getTextBinding(bar, template, resource, maximum, precision)
             local percent = tag == "[percent]"
             components[#components + 1] = {
                 div = percent and maximum / 100 or 1,
-                step = (percent or duration) and 10 ^ -precision or 1,
+                step = percent and 10 ^ -precision or 1,
                 rounding = Enum.NumericRuleFormatRounding.Nearest,
             }
-            return (percent or duration) and ("%." .. precision .. "f") or "%d"
+            return percent and ("%." .. precision .. "f") or "%d"
         end
         local value = tags[tag] and tags[tag]() or ""
         return value:gsub("%%", "%%%%")
     end)
     return { threshold = 0, format = format, components = components,
         max = resource == "ART_OF_THE_GLAIVE" and maximum or nil }
+end
+
+local function getDurationTextFormat(template, precision)
+    local property = Enum.DurationTextBindingProperty
+    local properties = {
+        ["[current]"] = property.RemainingDuration,
+        ["[max]"] = property.TotalDuration,
+        ["[percent]"] = property.RemainingPercent,
+    }
+    local components = {}
+    local formatString = template:gsub("%[.-%]", function(tag)
+        local sample = properties[tag]
+        if not sample then return "" end
+
+        local formatter = C_StringUtil.CreateNumericRuleFormatter()
+        formatter:SetBreakpoints({ {
+            threshold = 0,
+            format = "%." .. precision .. "f",
+            components = { {
+                div = tag == "[percent]" and 0.01 or 1,
+                step = 10 ^ -precision,
+                rounding = Enum.NumericRuleFormatRounding.Nearest,
+            } },
+        } })
+        components[#components + 1] = { property = sample, formatter = formatter }
+        return "{}"
+    end)
+    if #components > 0 then return { formatString = formatString, components = components } end
 end
 
 local function restricted()
@@ -379,6 +407,7 @@ function AuraStackBar:Update(bar, layoutName)
     bar.StatusBar:SetAlpha(0)
     bar.TextValue:SetText("")
     local resource = bar:GetResource()
+    local shieldDuration = resource == "SHIELD_OF_THE_RIGHTEOUS"
     local vengeanceSouls = resource == "SOUL_FRAGMENTS_VENGEANCE"
     local artOfTheGlaive = resource == "ART_OF_THE_GLAIVE"
     if artOfTheGlaive then
@@ -412,8 +441,10 @@ function AuraStackBar:Update(bar, layoutName)
     local rollTheBones = resource == "ROLL_THE_BONES"
     local fourSegments = resource == "COUP_DE_GRACE" or rollTheBones
     local voidfall = resource == "VOIDFALL"
-    local stackDividers = boneShield or lesserGhouls or voidfall or artOfTheGlaive or fourSegments or vengeanceSouls
+    local useTicks = boneShield or lesserGhouls or voidfall or artOfTheGlaive or fourSegments or vengeanceSouls
+        or shieldDuration
     local maximum = artOfTheGlaive and bar:GetResourceValue(resource)
+        or shieldDuration and 0 -- The native duration bar sets its own scale.
         or vengeanceSouls and self.VENGEANCE_SOUL_MAX
         or boneShield and self:GetBoneShieldMax() or lesserGhouls and 8 or voidfall and 3 or fourSegments and 4 or self.GROUND_SOUL_MAX
     local fillMaximum = artOfTheGlaive and self:GetArtOfTheGlaiveSegments(maximum) or maximum
@@ -443,7 +474,7 @@ function AuraStackBar:Update(bar, layoutName)
         glowColor = addonTable:GetOverrideResourceColor("GLOW_ROLL_THE_BONES")
     end
     if voidfall then bar:LayoutVoidfallDivider() end
-    if stackDividers then
+    if useTicks then
         if bar._groundSoulIndicators then bar._groundSoulIndicators:Hide() end
         bar:UpdateTicksLayout(layoutName, data)
     else
@@ -471,7 +502,7 @@ function AuraStackBar:Update(bar, layoutName)
     if not self:CanBindResource(resource) then
         if not bar._auraStackWarning then
             bar._auraStackWarning = true
-            print("MandingaSenseiClassResourceBar: aura stack bars require the client aura-binding APIs.")
+            print("MandingaSenseiClassResourceBar: aura bars require the client aura-binding APIs.")
         end
         return
     end
@@ -496,7 +527,8 @@ function AuraStackBar:Update(bar, layoutName)
         end))
     end
 
-    local auraID = artOfTheGlaive and ART_OF_THE_GLAIVE_AURA_ID or vengeanceSouls and GROUND_SOULS_AURA_ID or boneShield and 195181
+    local auraID = shieldDuration and SHIELD_OF_THE_RIGHTEOUS_AURA_ID or artOfTheGlaive and ART_OF_THE_GLAIVE_AURA_ID
+        or vengeanceSouls and GROUND_SOULS_AURA_ID or boneShield and 195181
         or lesserGhouls and 1254252 or resource == "COUP_DE_GRACE" and 441786 or VOID_GROUND_SOULS_AURA_ID
     local phases = rollTheBones and rollTheBonesPhases or voidfall and {
         { id = 1256301 }, { id = 1256302, value = maximum, glow = true },
@@ -506,13 +538,18 @@ function AuraStackBar:Update(bar, layoutName)
     local initialized = false
     local ok, err = pcall(function()
         local formatter
+        local durationText
         if showText then
-            zeroText = formatStackText(0)
-            if not rollTheBones then
-                local binding = getTextBinding(bar, template, resource, maximum, precision)
-                if not vengeanceSouls or binding.format ~= "" then
-                    formatter = C_StringUtil.CreateNumericRuleFormatter()
-                    formatter:SetBreakpoints({binding})
+            if shieldDuration then
+                durationText = getDurationTextFormat(template, precision)
+            else
+                zeroText = formatStackText(0)
+                if not rollTheBones then
+                    local binding = getTextBinding(bar, template, resource, maximum, precision)
+                    if not vengeanceSouls or binding.format ~= "" then
+                        formatter = C_StringUtil.CreateNumericRuleFormatter()
+                        formatter:SetBreakpoints({binding})
+                    end
                 end
             end
         end
@@ -544,7 +581,9 @@ function AuraStackBar:Update(bar, layoutName)
                     fill:SetMinMaxValues(0, fillMaximum)
                     fill:SetValue(0)
                 end
-                if phase.value then
+                if shieldDuration then
+                    button:SetDurationBar(fill, { direction = Enum.StatusBarTimerDirection.RemainingTime })
+                elseif phase.value then
                     fill:SetMinMaxValues(0, maximum)
                     fill:SetValue(phase.value)
                 else
@@ -554,14 +593,16 @@ function AuraStackBar:Update(bar, layoutName)
                     createAuraGlow(button, bar.StatusBar, level + 3, glowColor)
                 end
 
-                if showText and (phase.value or formatter) then
+                if showText and (phase.value or formatter or durationText) then
                     local textFrame = CreateFrame("Frame", nil, button)
                     textFrame:SetAllPoints(bar.TextFrame)
                     textFrame:SetFrameLevel(math.max(bar.TextFrame:GetFrameLevel() + 2,
-                        stackDividers and (bar.BorderFrame:GetFrameLevel() + 1)
+                        useTicks and (bar.BorderFrame:GetFrameLevel() + 1)
                             or (bar._groundSoulIndicators.glow:GetFrameLevel() + 1)))
                     local text = createText(textFrame, textFrame)
-                    if phase.value then
+                    if durationText then
+                        button:SetDurationText(text, { textFormat = durationText })
+                    elseif phase.value then
                         text:SetText(formatStackText(phase.value))
                     else
                         button:SetApplicationCount(text, { formatter = formatter })
@@ -584,7 +625,7 @@ function AuraStackBar:Update(bar, layoutName)
         retire(container)
         if not bar._auraStackWarning then
             bar._auraStackWarning = true
-            print("MandingaSenseiClassResourceBar: aura stack bars require working aura bindings. " .. tostring(err or "Aura initialization failed"))
+            print("MandingaSenseiClassResourceBar: aura bars require working aura bindings. " .. tostring(err or "Aura initialization failed"))
         end
         return
     end

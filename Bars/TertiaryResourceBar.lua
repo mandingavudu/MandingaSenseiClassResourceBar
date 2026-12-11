@@ -51,9 +51,9 @@ function TertiaryResourceBarMixin:UpdateDisplay(layoutName, force)
         self._festeringScytheGlow:Hide()
     end
     if resource == "SHIELD_OF_THE_RIGHTEOUS" then
-        addonTable.AuraStackBar:Hide(self)
+        addonTable.AuraStackBar:Update(self, layoutName)
+        addonTable.AuraStackBar:Show(self)
         self:UpdateSanctuaryGlow()
-        self:UpdateShieldDuration(layoutName)
         return
     end
     if self._sanctuaryGlow then self._sanctuaryGlow:Hide() end
@@ -120,53 +120,6 @@ function TertiaryResourceBarMixin:UpdateFesteringScytheGlow()
     glow:Show()
 end
 
--- Keep the range fixed; pass remaining seconds straight to engine setters and
--- the numeric formatter without doing Lua arithmetic on restricted values.
-function TertiaryResourceBarMixin:UpdateShieldDuration(layoutName)
-    local data = self:GetData(layoutName)
-    if not data then return end
-    self.StatusBar:SetAlpha(1)
-    self.StatusBar:SetMinMaxValues(0, 13.5)
-    local aura, available, trackedItem = addonTable:GetTrackedPlayerAura(132403, true)
-    if not available then addonTable:WarnAuraTracking(self, 132403) end
-    if not aura then
-        self.StatusBar:SetValue(0)
-        self.TextValue:SetText("")
-        return
-    end
-    local remaining
-    if trackedItem then
-        -- Blizzard already computes remaining seconds on its tracked bar.
-        -- Pass its restricted value directly to our fixed-range display.
-        if not trackedItem.Bar then
-            self.StatusBar:SetValue(0)
-            self.TextValue:SetText("")
-            addonTable:WarnAuraTracking(self, 132403)
-            return
-        end
-        remaining = trackedItem.Bar:GetValue()
-    else
-        -- Only used outside aura restrictions, where these fields are readable.
-        self._shieldDuration = self._shieldDuration or C_DurationUtil.CreateDuration()
-        self._shieldDuration:SetTimeFromEnd(aura.expirationTime, aura.duration)
-        remaining = self._shieldDuration:GetRemainingDuration()
-    end
-    self.StatusBar:SetValue(remaining)
-    if data.showText then
-        local precision = data.textPrecision and math.max(0, #data.textPrecision - 3) or 0
-        local tags = self:GetTagValues("SHIELD_OF_THE_RIGHTEOUS", 13.5, remaining, precision)
-        local values = {}
-        local format = self:GetTextFormat(data, "SHIELD_OF_THE_RIGHTEOUS")
-            :gsub("%%", "%%%%"):gsub("%[.-%]", function(tag)
-                values[#values + 1] = tags[tag] and tags[tag]() or ""
-                return "%s"
-            end)
-        self.TextValue:SetFormattedText(format, unpack(values))
-    else
-        self.TextValue:SetText("")
-    end
-end
-
 function TertiaryResourceBarMixin:ApplyLayout(layoutName, force)
     addonTable.PowerBarMixin.ApplyLayout(self, layoutName, force)
     self:UpdateDisplay(layoutName, force)
@@ -226,7 +179,7 @@ function TertiaryResourceBarMixin:GetResourceValue(resource)
     end
 
     if resource == "SHIELD_OF_THE_RIGHTEOUS" then
-        return 13.5, 0 -- Duration is rendered without Lua arithmetic.
+        return 0, 0 -- The aura binding owns the duration and scale.
     end
 
     if resource == "BONE_SHIELD" then
@@ -259,7 +212,7 @@ end
 function TertiaryResourceBarMixin:GetTagValues(resource, max, current, precision)
     local tagValues = addonTable.PowerBarMixin.GetTagValues(self, resource, max, current, precision)
 
-    if resource == "SHIELD_OF_THE_RIGHTEOUS" or resource == "EBON_MIGHT" then
+    if resource == "EBON_MIGHT" then
         tagValues["[current]"] = function() return string.format("%." .. (precision or 0) .. "f", current) end
     end
 

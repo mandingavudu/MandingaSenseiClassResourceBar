@@ -116,7 +116,7 @@ Most bars use the selected **Format** when **Show Resource Number** is enabled. 
 | **Roll the Bones** | Ranks display as integers from 1 to 4. Percentages honor precision. Uses zero in the selected format while no rank aura is active. |
 | **Art of the Glaive** | Shows whole stacks out of 6 for Havoc or 20 for Vengeance, regardless of format or precision. Shows `0/6` or `0/20` while the stack aura is absent. |
 | **Voidfall** | Shows `0/3` when empty, `1/3` or `2/3` while building, and `3/3` when ready, regardless of the selected format or precision. |
-| **Shield of the Righteous** | Current text is remaining seconds at the selected precision, with a 13.5-second maximum. Text is blank without the aura or required tracking. The percentage number is blank when Blizzard restricts the duration value. |
+| **Shield of the Righteous** | Current text shows remaining seconds at the selected precision. Maximum and percentage use the aura's total duration. Text is blank while the aura is absent. |
 | **Ebon Might** | Current text is remaining seconds at the selected precision, with a 20-second maximum. The current value is zero while the aura is absent. |
 | **Brewmaster Stagger** | Always shows `current / max HP - percent%`, regardless of the text visibility, format, or precision settings. Current Stagger and maximum HP are abbreviated, and the percentage uses zero decimal places. If maximum HP is restricted or zero, the overflow layer is hidden and the percentage displays `?%`. |
 | **Vengeance Soul Fragments** | The percentage number is always blank. Current and maximum values remain available. |
@@ -167,11 +167,10 @@ When Blizzard restricts direct aura reads, including in combat, these features g
 
 | Bar or glow | Aura to track in CDM | Required tracking type |
 | --- | --- | --- |
-| Protection Paladin — Shield of the Righteous duration bar and text | **Shield of the Righteous** (player buff 132403 or cast 53600) | **Tracked Bar only**, which supplies the remaining duration |
 | Protection Paladin — Consecration glow | **Consecration**, the defensive player buff (188370) | **Tracked Bar or Tracked Buff icon** |
 | Blood Death Knight — Sanguine Ground glow | **Death and Decay**, the player buff (188290), with Sanguine Ground selected | **Tracked Bar or Tracked Buff icon** |
 | Unholy Death Knight — Festering Scythe glow | **Festering Scythe**, the 25-second buff (1241077) | **Tracked Bar or Tracked Buff icon** |
 
 The three glows in the table also need to be enabled in the addon's class settings.
 
-**Bone Shield**, **Lesser Ghouls**, **ground Soul Fragments**, **Roll the Bones**, **Coup de Grace**, **Art of the Glaive**, and **Voidfall** use Blizzard's aura bindings independently of Cooldown Manager. The **Reaver's Glaive** glow checks the Throw Glaive spell override. The **Moment of Craving** glow uses the spell-overlay signal in combat, **Roll the Bones** checks the cooldown of Keep It Rolling directly, and **Ebon Might** reads its duration directly from the player aura.
+**Bone Shield**, **Lesser Ghouls**, **ground Soul Fragments**, **Roll the Bones**, **Coup de Grace**, **Art of the Glaive**, **Voidfall**, and the **Shield of the Righteous** timer use Blizzard's aura bindings independently of Cooldown Manager. The **Reaver's Glaive** glow checks the Throw Glaive spell override. The **Moment of Craving** glow uses the spell-overlay signal in combat, **Roll the Bones** checks the cooldown of Keep It Rolling directly, and **Ebon Might** reads its duration directly from the player aura.
