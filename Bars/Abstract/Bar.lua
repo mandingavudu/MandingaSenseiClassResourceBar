@@ -1003,7 +1003,7 @@ function BarMixin:UpdateTicksLayout(layoutName, data)
     elseif resource == "TIP_OF_THE_SPEAR" then
         max = 3
     elseif resource == "SHIELD_OF_THE_RIGHTEOUS" then
-        max = 3 -- Three 4.5-second segments on the fixed 13.5-second scale.
+        max = 3 -- Three equal segments of the aura's total duration.
     elseif resource == "VOIDFALL" then
         max = 3
     elseif resource == "ART_OF_THE_GLAIVE" then
