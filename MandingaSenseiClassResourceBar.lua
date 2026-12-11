@@ -1,5 +1,38 @@
 local addonName, addonTable = ...
 
+local SCRB = CreateFrame("Frame")
+local targetVisibilityBars = {}
+local hadTarget
+
+function addonTable.SetTargetVisibilitySubscription(bar, enabled)
+    local subscription = enabled and true or nil
+    if targetVisibilityBars[bar] == subscription then return end
+
+    targetVisibilityBars[bar] = subscription
+    if not next(targetVisibilityBars) then
+        SCRB:UnregisterEvent("PLAYER_TARGET_CHANGED")
+        hadTarget = nil
+    elseif not SCRB:IsEventRegistered("PLAYER_TARGET_CHANGED") then
+        hadTarget = UnitExists("target")
+        SCRB:RegisterEvent("PLAYER_TARGET_CHANGED")
+    end
+end
+
+local function UpdateTargetVisibility()
+    local hasTarget = UnitExists("target")
+    if hasTarget == hadTarget then return end
+    hadTarget = hasTarget
+
+    for bar in pairs(targetVisibilityBars) do
+        local wasShown = bar:IsShown()
+        bar:ApplyVisibilitySettings()
+        if not wasShown and bar:IsShown() then
+            bar:ApplyLayout()
+            bar:UpdateDisplay()
+        end
+    end
+end
+
 ------------------------------------------------------------
 -- BAR FACTORY
 ------------------------------------------------------------
@@ -49,10 +82,11 @@ local function InitializeBar(config, frameLevel)
     return bar
 end
 
-local SCRB = CreateFrame("Frame")
 SCRB:RegisterEvent("ADDON_LOADED")
 SCRB:SetScript("OnEvent", function(_, event, arg1)
-    if event == "ADDON_LOADED" and arg1 == addonName then
+    if event == "PLAYER_TARGET_CHANGED" then
+        UpdateTargetVisibility()
+    elseif event == "ADDON_LOADED" and arg1 == addonName then
         -- SavedVariables files execute before ADDON_LOADED. A copied legacy
         -- file can therefore supply the old global even though only the new
         -- name is declared for saving. Never overwrite an existing fork DB
