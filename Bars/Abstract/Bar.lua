@@ -1019,7 +1019,7 @@ function BarMixin:UpdateTicksLayout(layoutName, data)
     elseif resource == "WHIRLWIND" then
         max = addonTable.Whirlwind.IW_MAX_STACKS
     elseif resource == "SOUL_FRAGMENTS_VENGEANCE" then
-        max = 6
+        max = addonTable.AuraStackBar.VENGEANCE_SOUL_MAX
     elseif type(resource) == "number" then
         max = UnitPowerMax("player", resource)
     end
