@@ -161,6 +161,12 @@ function addonTable:GetResourceColor(resource)
         color = { r = 1.000, g = 1.000, b = 1.000 }
     elseif resource == "VOIDFALL" then
         color = { r = 0.600, g = 0.200, b = 0.800 }
+    elseif resource == "ART_OF_THE_GLAIVE" then
+        color = { r = 0.800, g = 0.250, b = 0.720 }
+    elseif resource == "ART_OF_THE_GLAIVE_OVERFLOW" then
+        color = { r = 1, g = 0.5, b = 0 }
+    elseif resource == "GLOW_REAVERS_GLAIVE" then
+        color = { r = 1.000, g = 1.000, b = 1.000 }
     elseif resource == "GLOW_VOIDFALL" then
         color = { r = 1.000, g = 1.000, b = 1.000 }
     elseif resource == "VOIDFALL_DIVIDER" then
