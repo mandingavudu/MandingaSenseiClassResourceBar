@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.6.0
+
+- subscribe to target changes only when needed (#47)
+- add the Aldrachi Reaver quaternary bar (#49)
+- track Vengeance Soul Fragments in combat (#50)
+- make the Vengeance Soul Fragment preview color configurable (#52)
+- show zero stacks on empty aura bars (#53)
+- track Shield of the Righteous with the native aura timer (#54)
+- simplify the Shield of the Righteous display (#55)
+
 ## 2.5.1
 
 - update Retail interface versions (#43)
