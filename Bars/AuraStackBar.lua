@@ -7,6 +7,7 @@ AuraStackBar.VENGEANCE_SOUL_MAX = 6
 
 local KEEP_IT_ROLLING_SPELL_ID = 381989
 local SHIELD_OF_THE_RIGHTEOUS_AURA_ID = 132403
+local SHIELD_OF_THE_RIGHTEOUS_MAX_TEXT = "13.5"
 local ART_OF_THE_GLAIVE_AURA_ID = 444661
 local GROUND_SOULS_AURA_ID = 203981
 local VOID_GROUND_SOULS_AURA_ID = 1245577
@@ -64,15 +65,15 @@ local function getTextBinding(bar, template, resource, maximum, precision)
         max = resource == "ART_OF_THE_GLAIVE" and maximum or nil }
 end
 
-local function getDurationTextFormat(template, precision)
+local function getShieldDurationTextFormat(template, precision)
     local property = Enum.DurationTextBindingProperty
     local properties = {
         ["[current]"] = property.RemainingDuration,
-        ["[max]"] = property.TotalDuration,
         ["[percent]"] = property.RemainingPercent,
     }
     local components = {}
     local formatString = template:gsub("%[.-%]", function(tag)
+        if tag == "[max]" then return SHIELD_OF_THE_RIGHTEOUS_MAX_TEXT end
         local sample = properties[tag]
         if not sample then return "" end
 
@@ -408,6 +409,7 @@ function AuraStackBar:Update(bar, layoutName)
     bar.TextValue:SetText("")
     local resource = bar:GetResource()
     local shieldDuration = resource == "SHIELD_OF_THE_RIGHTEOUS"
+    local groundSouls = resource == "SOUL_FRAGMENTS_GROUND"
     local vengeanceSouls = resource == "SOUL_FRAGMENTS_VENGEANCE"
     local artOfTheGlaive = resource == "ART_OF_THE_GLAIVE"
     if artOfTheGlaive then
@@ -420,7 +422,7 @@ function AuraStackBar:Update(bar, layoutName)
     elseif bar._sanguineGroundGlow then
         bar._sanguineGroundGlow:Hide()
     end
-    if resource == "SOUL_FRAGMENTS_GROUND" then
+    if groundSouls then
         self:UpdateGroundSoulProc(bar)
     elseif resource == "ROLL_THE_BONES" then
         self:UpdateRollTheBonesGlow(bar)
@@ -441,8 +443,6 @@ function AuraStackBar:Update(bar, layoutName)
     local rollTheBones = resource == "ROLL_THE_BONES"
     local fourSegments = resource == "COUP_DE_GRACE" or rollTheBones
     local voidfall = resource == "VOIDFALL"
-    local useTicks = boneShield or lesserGhouls or voidfall or artOfTheGlaive or fourSegments or vengeanceSouls
-        or shieldDuration
     local maximum = artOfTheGlaive and bar:GetResourceValue(resource)
         or shieldDuration and 0 -- The native duration bar sets its own scale.
         or vengeanceSouls and self.VENGEANCE_SOUL_MAX
@@ -474,11 +474,11 @@ function AuraStackBar:Update(bar, layoutName)
         glowColor = addonTable:GetOverrideResourceColor("GLOW_ROLL_THE_BONES")
     end
     if voidfall then bar:LayoutVoidfallDivider() end
-    if useTicks then
+    if groundSouls then
+        self:LayoutGroundSoulIndicators(bar)
+    else
         if bar._groundSoulIndicators then bar._groundSoulIndicators:Hide() end
         bar:UpdateTicksLayout(layoutName, data)
-    else
-        self:LayoutGroundSoulIndicators(bar)
     end
     -- A slot cannot be removed. Rebuild only when its appearance changes,
     -- disabling the previous container so it no longer receives aura events.
@@ -541,7 +541,8 @@ function AuraStackBar:Update(bar, layoutName)
         local durationText
         if showText then
             if shieldDuration then
-                durationText = getDurationTextFormat(template, precision)
+                zeroText = "- / " .. SHIELD_OF_THE_RIGHTEOUS_MAX_TEXT
+                durationText = getShieldDurationTextFormat(template, precision)
             else
                 zeroText = formatStackText(0)
                 if not rollTheBones then
@@ -597,8 +598,8 @@ function AuraStackBar:Update(bar, layoutName)
                     local textFrame = CreateFrame("Frame", nil, button)
                     textFrame:SetAllPoints(bar.TextFrame)
                     textFrame:SetFrameLevel(math.max(bar.TextFrame:GetFrameLevel() + 2,
-                        useTicks and (bar.BorderFrame:GetFrameLevel() + 1)
-                            or (bar._groundSoulIndicators.glow:GetFrameLevel() + 1)))
+                        groundSouls and (bar._groundSoulIndicators.glow:GetFrameLevel() + 1)
+                            or (bar.BorderFrame:GetFrameLevel() + 1)))
                     local text = createText(textFrame, textFrame)
                     if durationText then
                         button:SetDurationText(text, { textFormat = durationText })

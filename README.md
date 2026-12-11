@@ -116,7 +116,7 @@ Most bars use the selected **Format** when **Show Resource Number** is enabled. 
 | **Roll the Bones** | Ranks display as integers from 1 to 4. Percentages honor precision. Uses zero in the selected format while no rank aura is active. |
 | **Art of the Glaive** | Shows whole stacks out of 6 for Havoc or 20 for Vengeance, regardless of format or precision. Shows `0/6` or `0/20` while the stack aura is absent. |
 | **Voidfall** | Shows `0/3` when empty, `1/3` or `2/3` while building, and `3/3` when ready, regardless of the selected format or precision. |
-| **Shield of the Righteous** | Current text shows remaining seconds at the selected precision. Maximum and percentage use the aura's total duration. Text is blank while the aura is absent. |
+| **Shield of the Righteous** | Current text shows remaining seconds at the selected precision. **Current / Maximum** always displays `13.5` after the slash. The continuous fill and percentage use the aura's total duration. The label shows `- / 13.5` while the aura is absent. |
 | **Ebon Might** | Current text is remaining seconds at the selected precision, with a 20-second maximum. The current value is zero while the aura is absent. |
 | **Brewmaster Stagger** | Always shows `current / max HP - percent%`, regardless of the text visibility, format, or precision settings. Current Stagger and maximum HP are abbreviated, and the percentage uses zero decimal places. If maximum HP is restricted or zero, the overflow layer is hidden and the percentage displays `?%`. |
 | **Vengeance Soul Fragments** | The percentage number is always blank. Current and maximum values remain available. |
