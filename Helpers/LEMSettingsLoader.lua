@@ -34,6 +34,9 @@ local function BuildLemSettings(bar, defaults)
             set = function(layoutName, value)
                 MandingaSenseiClassResourceBarDB[config.dbName][layoutName] = MandingaSenseiClassResourceBarDB[config.dbName][layoutName] or CopyTable(defaults)
                 MandingaSenseiClassResourceBarDB[config.dbName][layoutName].barVisible = value
+                if layoutName == (LEM.GetActiveLayoutName() or "Default") then
+                    bar:ApplyVisibilitySettings()
+                end
             end,
         },
         {

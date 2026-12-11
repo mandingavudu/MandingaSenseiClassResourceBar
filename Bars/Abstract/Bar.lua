@@ -10,6 +10,43 @@ local L = addonTable.L
 
 local BarMixin = {}
 
+local fallbackPositionBars = {
+    ["Use Primary Resource Bar Position If Hidden"] = "PrimaryResourceBar",
+    ["Use Secondary Resource Bar Position If Hidden"] = "SecondaryResourceBar",
+    ["Use Health Bar Position If Hidden"] = "HealthBar",
+}
+
+local function usesTargetVisibility(data)
+    return data and (data.barVisible == "Has Target Selected" or data.barVisible == "Has Target Selected OR In Combat")
+end
+
+local function hookFallbackPositionUpdates(bar)
+    local wasShown = bar:IsShown()
+    local updatePending = false
+    local function onVisibilityChanged()
+        local isShown = bar:IsShown()
+        if isShown == wasShown then return end
+        local previousVisibility = wasShown
+        wasShown = isShown
+        if updatePending or LEM:IsInEditMode() then return end
+
+        updatePending = true
+        RunNextFrame(function()
+            updatePending = false
+            if bar:IsShown() == previousVisibility then return end
+            for _, dependent in pairs(addonTable.barInstances) do
+                local data = dependent:GetData()
+                if data and fallbackPositionBars[data.positionMode] == bar.config.frameName then
+                    dependent:ApplyPosition()
+                end
+            end
+        end)
+    end
+
+    bar.Frame:HookScript("OnShow", onVisibilityChanged)
+    bar.Frame:HookScript("OnHide", onVisibilityChanged)
+end
+
 ------------------------------------------------------------
 -- BAR FACTORY
 ------------------------------------------------------------
@@ -95,6 +132,12 @@ function BarMixin:Init(config, parent, frameLevel)
     end
 
     self.Frame = Frame
+    for _, anchorName in pairs(fallbackPositionBars) do
+        if config.frameName == anchorName then
+            hookFallbackPositionUpdates(self)
+            break
+        end
+    end
 end
 
 function BarMixin:InitCooldownManagerWidthHook(layoutName)
@@ -408,6 +451,10 @@ end
 
 function BarMixin:ApplyVisibilitySettings(layoutName, inCombat)
     local data = self:GetData(layoutName)
+    local activeData = data
+    if layoutName then activeData = self:GetData() end
+    addonTable.SetTargetVisibilitySubscription(self,
+        usesTargetVisibility(activeData) and not self.Frame:IsProtected() and not LEM:IsInEditMode())
     if not data then return end
 
     -- Cannot touch Protected Frame in Combat
@@ -534,33 +581,12 @@ function BarMixin:GetPoint(layoutName, ignorePositionMode)
             defaults.y or 0
     end
 
-    if not ignorePositionMode then
-        if data and data.positionMode == "Use Primary Resource Bar Position If Hidden" then
-            local primaryResource = addonTable.barInstances and addonTable.barInstances["PrimaryResourceBar"]
-
-            if primaryResource then
-                primaryResource:ApplyVisibilitySettings(layoutName, self._curEvent == "PLAYER_REGEN_DISABLED")
-                if not primaryResource:IsShown() then
-                    return primaryResource:GetPoint(layoutName, true)
-                end
-            end
-        elseif data and data.positionMode == "Use Secondary Resource Bar Position If Hidden" then
-            local secondaryResource = addonTable.barInstances and addonTable.barInstances["SecondaryResourceBar"]
-
-            if secondaryResource then
-                secondaryResource:ApplyVisibilitySettings(layoutName, self._curEvent == "PLAYER_REGEN_DISABLED")
-                if not secondaryResource:IsShown() then
-                    return secondaryResource:GetPoint(layoutName, true)
-                end
-            end
-        elseif data and data.positionMode == "Use Health Bar Position If Hidden" then
-            local health = addonTable.barInstances and addonTable.barInstances["HealthBar"]
-
-            if health then
-                health:ApplyVisibilitySettings(layoutName, self._curEvent == "PLAYER_REGEN_DISABLED")
-                if not health:IsShown() then
-                    return health:GetPoint(layoutName, true)
-                end
+    if not ignorePositionMode and addonTable.barInstances then
+        local anchor = addonTable.barInstances[fallbackPositionBars[data.positionMode]]
+        if anchor then
+            anchor:ApplyVisibilitySettings(layoutName, self._curEvent == "PLAYER_REGEN_DISABLED")
+            if not anchor:IsShown() then
+                return anchor:GetPoint(layoutName, true)
             end
         end
     end
@@ -611,6 +637,16 @@ function BarMixin:GetSize(layoutName, data)
     return addonTable.rounded(addonTable.getNearestPixel(width * scale, scale)), addonTable.rounded(addonTable.getNearestPixel(height * scale, scale))
 end
 
+function BarMixin:ApplyPosition(layoutName)
+    if self.Frame:IsProtected() and InCombatLockdown() then return end
+
+    local point, relativeTo, relativePoint, x, y = self:GetPoint(layoutName)
+    self.Frame:ClearAllPoints()
+    self.Frame:SetPoint(point, relativeTo, relativePoint, x, y)
+    -- Dragging a frame anchored outside UIParent gives incorrect coordinates in Edit Mode.
+    LEM:SetFrameDragEnabled(self.Frame, relativeTo == UIParent)
+end
+
 function BarMixin:ApplyLayout(layoutName, force)
     if not self:IsShown() and not force then return end
 
@@ -630,11 +666,7 @@ function BarMixin:ApplyLayout(layoutName, force)
         local width, height = self:GetSize(layoutName, data)
         self.Frame:SetSize(max(LEM:IsInEditMode() and 2 or 1, width), max(LEM:IsInEditMode() and 2 or 1, height))
 
-        local point, relativeTo, relativePoint, x, y = self:GetPoint(layoutName)
-        self.Frame:ClearAllPoints()
-        self.Frame:SetPoint(point, relativeTo, relativePoint, x, y)
-        -- Disable drag & drop if the relative frame is not UIParent, due to LEM limitation making x and y position incorrect when dragging
-        LEM:SetFrameDragEnabled(self.Frame, relativeTo == UIParent)
+        self:ApplyPosition(layoutName)
 
         self:SetFrameStrata(data.barStrata or defaults.barStrata)
     end

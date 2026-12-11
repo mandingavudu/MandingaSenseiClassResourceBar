@@ -11,7 +11,6 @@ function PowerBarMixin:OnLoad()
     self.Frame:RegisterUnitEvent("PLAYER_SPECIALIZATION_CHANGED", "player")
     self.Frame:RegisterEvent("PLAYER_REGEN_ENABLED")
     self.Frame:RegisterEvent("PLAYER_REGEN_DISABLED")
-    self.Frame:RegisterEvent("PLAYER_TARGET_CHANGED")
     self.Frame:RegisterUnitEvent("UNIT_ENTERED_VEHICLE", "player")
     self.Frame:RegisterUnitEvent("UNIT_EXITED_VEHICLE", "player")
     self.Frame:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
@@ -39,7 +38,6 @@ function PowerBarMixin:OnEvent(event, ...)
         self:UpdateDisplay()
 
     elseif event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_REGEN_DISABLED"
-        or event == "PLAYER_TARGET_CHANGED"
         or event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE"
         or event == "PLAYER_MOUNT_DISPLAY_CHANGED"
         or event == "PET_BATTLE_OPENING_START" or event == "PET_BATTLE_CLOSE" then
