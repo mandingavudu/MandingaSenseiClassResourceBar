@@ -33,7 +33,7 @@ Mana, Rage, Energy, Focus, Fury, Runic Power, Astral Power, Maelstrom Weapon and
 
 Stagger keeps its normal fill and color rules through 100% of max HP. A second layer fills across 100–400%, 400–700%, and 700–1000%, using configurable **Extreme Stagger 1/2/3** colors without cycling. It stays full at 1000% and above.
 
-All tertiary and quaternary resources have an enable checkbox beside their existing color entry in the class settings. They are enabled by default. Disabling a bar removes it from gameplay and Edit Mode while retaining its settings; Voidfall’s toggle applies to both Annihilator specs.
+All tertiary and quaternary resources have an enable checkbox beside their color entry in the class settings. They are enabled by default. Disabling a bar removes it from gameplay and Edit Mode while retaining its settings. Each hero talent's toggle applies to both of its specializations.
 
 **Tertiary Resources Supported**
 
@@ -54,6 +54,7 @@ All tertiary glows have configurable colors and opacity. Roll the Bones, Sanguin
 **Quaternary Resources Supported**
 
 *   **Rogue (Trickster)** → Coup de Grace (Escalating Blade): integer stacks up to 4, with dividers and a configurable color. Available to Outlaw and Subtlety with Coup de Grace selected; no CDM tracking required.
+*   **Demon Hunter (Aldrachi Reaver — Havoc or Vengeance)** → Art of the Glaive tracks Soul Fragments consumed toward Reaver's Glaive. Havoc has 6 segments. Vengeance has 10 segments, and stacks 11–20 fill over them using the **Art of the Glaive > 10** color, which defaults to the same orange as Enhancement's Maelstrom Weapon overflow. When the client reports nearby Soul Fragments, grey segments preview where they would fill, including after the Vengeance bar wraps. The number counts only consumed fragments. The bar defaults to pink-purple and glows when Reaver's Glaive replaces Throw Glaive. Dividers are configurable in Edit Mode. The bar, overflow, and glow colors are configurable in the Demon Hunter settings.
 *   **Demon Hunter (Annihilator — Devourer or Vengeance)** → Voidfall, capped at 3 stacks and available only with Annihilator selected. Tracks the building and ready auras; the ready aura keeps the bar at 3 with a full-stack glow. Includes regular configurable stack dividers at 1/3 and 2/3, plus an additional white-by-default Void Ray threshold marker at 2/3 for Devourer only. Bar, marker, and glow colors are configurable. The Void Ray (Threshold) marker has its own enable checkbox; color swatches remain usable while disabled. Uses tertiary-style Edit Mode settings and integer text; absent auras show no text. Aura bindings handle combat tracking without CDM.
 
 **Druid Form Adaptive Support:**  
@@ -108,6 +109,7 @@ Most bars use the selected **Format** when **Show Resource Number** is enabled. 
 | **Mana — Show Mana As Percent** | On the primary or secondary bar, displays only the percentage. Choose `Percent%` to include a `%` suffix. |
 | **Bone Shield, Lesser Ghouls, ground Soul Fragments, Coup de Grace** | Stack counts are integers. Percentages honor precision. Text is blank while the aura is absent. |
 | **Roll the Bones** | Ranks display as integers from 1 to 4. Percentages honor precision. Text is blank while the aura is absent. |
+| **Art of the Glaive** | Shows whole stacks out of 6 for Havoc or 20 for Vengeance, regardless of format or precision. Text is blank while the stack aura is absent. |
 | **Voidfall** | Shows `1/3`, `2/3`, or `3/3` whenever resource text is enabled, regardless of the selected format or precision. The ready aura shows `3/3`. Text is blank when both auras are absent. |
 | **Shield of the Righteous** | Current text is remaining seconds at the selected precision, with a 13.5-second maximum. Text is blank without the aura or required tracking. The percentage number is blank when Blizzard restricts the duration value. |
 | **Ebon Might** | Current text is remaining seconds at the selected precision, with a 20-second maximum. The current value is zero while the aura is absent. |
@@ -167,4 +169,4 @@ When Blizzard restricts direct aura reads, including in combat, these features g
 
 The three glows in the table also need to be enabled in the addon's class settings.
 
-**Bone Shield**, **Lesser Ghouls**, **ground Soul Fragments**, **Roll the Bones**, **Coup de Grace**, and **Voidfall** use Blizzard's aura bindings independently of Cooldown Manager. The **Moment of Craving** glow uses the spell-overlay signal in combat, **Roll the Bones** checks the cooldown of Keep It Rolling directly, and **Ebon Might** reads its duration directly from the player aura.
+**Bone Shield**, **Lesser Ghouls**, **ground Soul Fragments**, **Roll the Bones**, **Coup de Grace**, **Art of the Glaive**, and **Voidfall** use Blizzard's aura bindings independently of Cooldown Manager. The **Reaver's Glaive** glow checks the Throw Glaive spell override. The **Moment of Craving** glow uses the spell-overlay signal in combat, **Roll the Bones** checks the cooldown of Keep It Rolling directly, and **Ebon Might** reads its duration directly from the player aura.

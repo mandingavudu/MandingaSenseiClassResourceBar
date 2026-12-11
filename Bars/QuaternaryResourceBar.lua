@@ -26,9 +26,11 @@ end
 
 function QuaternaryResourceBarMixin:GetResource()
     local spec = C_SpecializationInfo.GetSpecialization()
-    local specID = C_SpecializationInfo.GetSpecializationInfo(spec)
+    local specID = spec and C_SpecializationInfo.GetSpecializationInfo(spec)
     if (specID == 260 or specID == 261) and C_SpellBook.IsSpellKnown(441423) then
         return "COUP_DE_GRACE"
+    elseif (specID == 577 or specID == 581) and C_SpellBook.IsSpellKnown(442290) then
+        return "ART_OF_THE_GLAIVE"
     elseif (specID == 1480 or specID == 581) and C_SpellBook.IsSpellKnown(1253304) then
         return "VOIDFALL"
     end
@@ -37,6 +39,10 @@ end
 function QuaternaryResourceBarMixin:GetResourceValue(resource)
     if resource == "VOIDFALL" then return 3, 0 end -- Engine-owned aura stacks.
     if resource == "COUP_DE_GRACE" then return 4, 0 end -- Escalating Blade stacks are owned by the aura binding.
+    if resource == "ART_OF_THE_GLAIVE" then
+        local spec = C_SpecializationInfo.GetSpecialization()
+        return C_SpecializationInfo.GetSpecializationInfo(spec) == 581 and 20 or 6, 0
+    end
 end
 
 function QuaternaryResourceBarMixin:LayoutVoidfallDivider()
@@ -78,7 +84,7 @@ function QuaternaryResourceBarMixin:UpdateDisplay(layoutName, force)
     elseif self._voidfallDivider then
         self._voidfallDivider:Hide()
     end
-    if resource == "VOIDFALL" or resource == "COUP_DE_GRACE" then
+    if resource == "VOIDFALL" or resource == "COUP_DE_GRACE" or resource == "ART_OF_THE_GLAIVE" then
         addonTable.AuraStackBar:Update(self, layoutName)
         addonTable.AuraStackBar:Show(self)
     else

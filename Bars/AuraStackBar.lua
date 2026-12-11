@@ -5,6 +5,22 @@ addonTable.AuraStackBar = AuraStackBar
 AuraStackBar.GROUND_SOUL_MAX = 10
 
 local KEEP_IT_ROLLING_SPELL_ID = 381989
+local ART_OF_THE_GLAIVE_AURA_ID = 444661
+local GROUND_SOULS_AURA_ID = 203981
+local VOID_GROUND_SOULS_AURA_ID = 1245577
+local ART_OF_THE_GLAIVE_SEGMENT_LIMIT = 10
+local groundSoulAuras = { [GROUND_SOULS_AURA_ID] = true, [VOID_GROUND_SOULS_AURA_ID] = true }
+local groundSoulColor = { r = 0.52, g = 0.52, b = 0.52 }
+
+local fillEdges = {
+    HORIZONTAL = { start = "LEFT", finish = "RIGHT" },
+    VERTICAL = { start = "BOTTOM", finish = "TOP" },
+}
+
+local reaversGlaiveSpells = {
+    [577] = { throwGlaive = 185123, reaversGlaive = 442294 }, -- Havoc
+    [581] = { throwGlaive = 204157, reaversGlaive = 1283344 }, -- Vengeance
+}
 
 -- Each Roll the Bones buff represents an entire rank of the roll.
 local rollTheBonesPhases = {
@@ -16,6 +32,10 @@ local rollTheBonesPhases = {
 
 function AuraStackBar:GetBoneShieldMax()
     return C_SpellBook.IsSpellKnown(374715) and 12 or 10
+end
+
+function AuraStackBar:GetArtOfTheGlaiveSegments(maximum)
+    return math.min(maximum, ART_OF_THE_GLAIVE_SEGMENT_LIMIT)
 end
 
 -- Compile the shared bar text template into engine-owned numeric components.
@@ -37,7 +57,8 @@ local function getTextBinding(bar, template, resource, maximum, precision)
         local value = tags[tag] and tags[tag]() or ""
         return value:gsub("%%", "%%%%")
     end)
-    return { threshold = 0, format = format, components = components }
+    return { threshold = 0, format = format, components = components,
+        max = resource == "ART_OF_THE_GLAIVE" and maximum or nil }
 end
 
 local function restricted()
@@ -141,6 +162,101 @@ local function createAuraGlow(parent, anchor, level, color)
     glow:SetFrameLevel(level)
     glow:SetBackdrop({edgeFile = [[Interface\Tooltips\UI-Tooltip-Border]], edgeSize = 12})
     glow:SetBackdropBorderColor(color.r, color.g, color.b, color.a or 1)
+    return glow
+end
+
+local function updateReaversGlaiveGlow(bar)
+    local spec = C_SpecializationInfo.GetSpecialization()
+    local spells = spec and reaversGlaiveSpells[C_SpecializationInfo.GetSpecializationInfo(spec)]
+    -- The readiness aura has no icon. Read the spell that replaces Throw Glaive.
+    local overrideID = spells and C_Spell.GetOverrideSpell(spells.throwGlaive)
+    local glow = bar._reaversGlaiveGlow
+    if not spells or issecretvalue(overrideID) or overrideID ~= spells.reaversGlaive then
+        if glow then glow:Hide() end
+        return
+    end
+
+    local color = addonTable:GetOverrideResourceColor("GLOW_REAVERS_GLAIVE")
+    local level = bar.StatusBar:GetFrameLevel() + 3
+    if not glow then
+        glow = createAuraGlow(bar.Frame, bar.StatusBar, level, color)
+        bar._reaversGlaiveGlow = glow
+    else
+        glow:SetFrameLevel(level)
+        glow:SetBackdropBorderColor(color.r, color.g, color.b, color.a or 1)
+    end
+    glow:Show()
+end
+
+local function maskStackFill(fill, anchor, mask)
+    local width, height = anchor:GetSize()
+    local vertical = anchor:GetOrientation() == "VERTICAL"
+    local clip = fill:CreateMaskTexture()
+    clip:SetTexture(mask)
+    clip:SetPoint("CENTER", anchor, "CENTER")
+    clip:SetSize(vertical and height or width, vertical and width or height)
+    clip:SetRotation(vertical and math.rad(90) or 0)
+    local texture = fill:GetStatusBarTexture()
+    texture:AddMaskTexture(clip)
+    return texture
+end
+
+local function addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, layer)
+    local orientation = anchor:GetOrientation()
+    local reverse = anchor:GetReverseFill()
+    local edges = fillEdges[orientation]
+    local start = reverse and edges.finish or edges.start
+    local finish = reverse and edges.start or edges.finish
+    local width, height = anchor:GetSize()
+    local vertical = orientation == "VERTICAL"
+    local offset = layer.offset * (vertical and height or width) * (reverse and -1 or 1)
+    local level = anchor:GetFrameLevel() + 1
+    local fillTexture
+    container:AddAuraSlot(layer.name, "HELPFUL|PLAYER", {
+        candidateFilters = { includeSpellIDs = layer.auraIDs },
+        initializeFrame = function(button)
+            button:SetPoint("TOPLEFT", anchor, "TOPLEFT")
+            button:SetSize(width, height)
+            button:SetFrameLevel(level)
+            button:SetClipsChildren(true)
+            if button.SetMouseMotionEnabled then button:SetMouseMotionEnabled(false) end
+
+            local fill = CreateFrame("StatusBar", nil, button)
+            fill:SetPoint(start, layer.after or anchor, layer.after and finish or start,
+                vertical and 0 or offset, vertical and offset or 0)
+            fill:SetSize(vertical and width or width * barsWide, vertical and height * barsWide or height)
+            fill:SetFrameLevel(level)
+            fill:SetStatusBarTexture(anchor:GetStatusBarTexture():GetTexture())
+            fill:SetStatusBarColor(layer.color.r, layer.color.g, layer.color.b, layer.color.a or 1)
+            fill:SetOrientation(orientation)
+            fill:SetReverseFill(reverse)
+            fillTexture = maskStackFill(fill, anchor, mask)
+            fill:SetMinMaxValues(0, maximum)
+            fill:SetValue(0)
+            button:SetApplicationBar(fill, { maxApplications = maximum })
+        end,
+    })
+    return fillTexture
+end
+
+local function addArtOfTheGlaiveLayers(container, anchor, mask, maximum, segments, consumedTexture, overflowColor)
+    local barsWide = maximum / segments
+    if overflowColor then
+        -- Offset the 20-stack fill by one bar so only stacks 11–20 enter the visible area.
+        consumedTexture = addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, {
+            name = "artOfTheGlaiveOverflow", auraIDs = { [ART_OF_THE_GLAIVE_AURA_ID] = true },
+            color = overflowColor, offset = -1,
+        })
+        addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, {
+            name = "groundSoulOverflow", auraIDs = groundSoulAuras, color = groundSoulColor,
+            after = consumedTexture, offset = 0,
+        })
+    end
+    -- Both previews follow the consumed fill edge. Vengeance shows one clipped preview per lap.
+    addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, {
+        name = "groundSoulPreview", auraIDs = groundSoulAuras, color = groundSoulColor,
+        after = consumedTexture, offset = overflowColor and 1 or 0,
+    })
 end
 
 local function createRollTheBonesGlow(bar, strata, level, color)
@@ -211,6 +327,12 @@ function AuraStackBar:Update(bar, layoutName)
     bar.StatusBar:SetAlpha(0)
     bar.TextValue:SetText("")
     local resource = bar:GetResource()
+    local artOfTheGlaive = resource == "ART_OF_THE_GLAIVE"
+    if artOfTheGlaive then
+        updateReaversGlaiveGlow(bar)
+    elseif bar._reaversGlaiveGlow then
+        bar._reaversGlaiveGlow:Hide()
+    end
     if resource == "BONE_SHIELD" then
         self:UpdateSanguineGroundGlow(bar)
     elseif bar._sanguineGroundGlow then
@@ -237,10 +359,13 @@ function AuraStackBar:Update(bar, layoutName)
     local rollTheBones = resource == "ROLL_THE_BONES"
     local fourSegments = resource == "COUP_DE_GRACE" or rollTheBones
     local voidfall = resource == "VOIDFALL"
-    local stackDividers = boneShield or lesserGhouls or voidfall or fourSegments
-    local maximum = boneShield and self:GetBoneShieldMax() or lesserGhouls and 8 or voidfall and 3 or fourSegments and 4 or self.GROUND_SOUL_MAX
-    local template = voidfall and "[current]/[max]" or bar:GetTextFormat(data, resource)
-    local precision = not voidfall and data.textPrecision and math.max(0, #data.textPrecision - 3) or 0
+    local stackDividers = boneShield or lesserGhouls or voidfall or artOfTheGlaive or fourSegments
+    local maximum = artOfTheGlaive and bar:GetResourceValue(resource)
+        or boneShield and self:GetBoneShieldMax() or lesserGhouls and 8 or voidfall and 3 or fourSegments and 4 or self.GROUND_SOUL_MAX
+    local fillMaximum = artOfTheGlaive and self:GetArtOfTheGlaiveSegments(maximum) or maximum
+    local fixedStackText = voidfall or artOfTheGlaive
+    local template = fixedStackText and "[current]/[max]" or bar:GetTextFormat(data, resource)
+    local precision = not fixedStackText and data.textPrecision and math.max(0, #data.textPrecision - 3) or 0
     local showText = data.showText == true
     local style = addonTable.maskAndBorderStyles[data.maskAndBorderStyle or defaults.maskAndBorderStyle]
     local mask = style and style.mask or [[Interface\AddOns\MandingaSenseiClassResourceBar\Textures\Specials\white.png]]
@@ -250,7 +375,10 @@ function AuraStackBar:Update(bar, layoutName)
     local level = bar.StatusBar:GetFrameLevel()
     bar.BorderFrame:SetFrameLevel(level + 2)
     local glowColor
-    if voidfall then
+    local overflowColor
+    if artOfTheGlaive and maximum > fillMaximum then
+        overflowColor = addonTable:GetOverrideResourceColor("ART_OF_THE_GLAIVE_OVERFLOW")
+    elseif voidfall then
         glowColor = addonTable:GetOverrideResourceColor("GLOW_VOIDFALL")
     elseif rollTheBones and addonTable:IsTertiaryGlowEnabled("GLOW_ROLL_THE_BONES") then
         glowColor = addonTable:GetOverrideResourceColor("GLOW_ROLL_THE_BONES")
@@ -267,9 +395,10 @@ function AuraStackBar:Update(bar, layoutName)
     local values = {width, height, font or "", size or 0, flags or "", r, g, b, a,
         tr, tg, tb, ta, texture or "", align, template, precision, tostring(showText), mask,
         orientation, tostring(reverse), strata, level, resource, maximum}
-    if glowColor then
+    local layerColor = overflowColor or glowColor
+    if layerColor then
         for _, channel in ipairs({"r", "g", "b", "a"}) do
-            values[#values + 1] = glowColor[channel] or 1
+            values[#values + 1] = layerColor[channel] or 1
         end
     end
     local key = table.concat(values, ":")
@@ -297,10 +426,12 @@ function AuraStackBar:Update(bar, layoutName)
         container:SetSize(width, height)
         container:SetFrameStrata(strata)
         container:SetFrameLevel(level)
-        local auraID = boneShield and 195181 or lesserGhouls and 1254252 or resource == "COUP_DE_GRACE" and 441786 or 1245577
+        local auraID = artOfTheGlaive and ART_OF_THE_GLAIVE_AURA_ID or boneShield and 195181
+            or lesserGhouls and 1254252 or resource == "COUP_DE_GRACE" and 441786 or VOID_GROUND_SOULS_AURA_ID
         local phases = rollTheBones and rollTheBonesPhases or voidfall and {
             { id = 1256301 }, { id = 1256302, value = maximum, glow = true },
         } or { { id = auraID } }
+        local consumedTexture
         for index, phase in ipairs(phases) do
         container:AddAuraSlot("resourceStacks" .. index, "HELPFUL|PLAYER", {
             candidateFilters = { includeSpellIDs = { [phase.id] = true } },
@@ -319,18 +450,17 @@ function AuraStackBar:Update(bar, layoutName)
                 fill:SetStatusBarColor(r, g, b, a)
                 fill:SetOrientation(orientation)
                 fill:SetReverseFill(reverse)
-                local clip = fill:CreateMaskTexture()
-                clip:SetTexture(mask)
-                clip:SetPoint("CENTER", fill, "CENTER")
-                local vertical = orientation == "VERTICAL"
-                clip:SetSize(vertical and height or width, vertical and width or height)
-                clip:SetRotation(vertical and math.rad(90) or 0)
-                fill:GetStatusBarTexture():AddMaskTexture(clip)
+                local fillTexture = maskStackFill(fill, bar.StatusBar, mask)
+                if artOfTheGlaive then
+                    fill:SetMinMaxValues(0, fillMaximum)
+                    fill:SetValue(0)
+                    consumedTexture = fillTexture
+                end
                 if phase.value then
                     fill:SetMinMaxValues(0, maximum)
                     fill:SetValue(phase.value)
                 else
-                    button:SetApplicationBar(fill, { maxApplications = maximum })
+                    button:SetApplicationBar(fill, { maxApplications = fillMaximum })
                 end
                 if showGlow then
                     createAuraGlow(button, bar.StatusBar, level + 3, glowColor)
@@ -365,6 +495,9 @@ function AuraStackBar:Update(bar, layoutName)
             end,
         })
         end
+        if consumedTexture then
+            addArtOfTheGlaiveLayers(container, bar.StatusBar, mask, maximum, fillMaximum, consumedTexture, overflowColor)
+        end
         -- Register aura events only after slots exist and the container is enabled.
         container:SetEnabled(true)
         container:SetUnit("player")
@@ -394,6 +527,7 @@ function AuraStackBar:Hide(bar)
     if bar._groundSoulIndicators then bar._groundSoulIndicators:Hide() end
     if bar._auraStackContainer then bar._auraStackContainer:Hide() end
     if bar._rollTheBonesGlow then bar._rollTheBonesGlow.frame:Hide() end
+    if bar._reaversGlaiveGlow then bar._reaversGlaiveGlow:Hide() end
 end
 
 function AuraStackBar:Show(bar)

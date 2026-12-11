@@ -349,6 +349,7 @@ addonTable.tickedPowerTypes = {
     ["COUP_DE_GRACE"] = true,
     ["ROLL_THE_BONES"] = true,
     ["VOIDFALL"] = true,
+    ["ART_OF_THE_GLAIVE"] = true,
     ["SHIELD_OF_THE_RIGHTEOUS"] = true,
     ["BONE_SHIELD"] = true,
     ["LESSER_GHOULS"] = true,

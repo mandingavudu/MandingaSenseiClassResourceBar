@@ -87,6 +87,7 @@ local baseLocale = {
     ["SECONDARY_POWER_BAR_EDIT_MODE_NAME"] = "Secondary Resource Bar",
     ["QUATERNARY_POWER_BAR_EDIT_MODE_NAME"] = "Quaternary Resource Bar",
     ["TRICKSTER"] = "Trickster",
+    ["ALDRACHI_REAVER"] = "Aldrachi Reaver",
     ["ANNIHILATOR"] = "Annihilator",
     ["VOIDFALL_DIVIDER"] = "Voidfall Void Ray (Threshold)",
     ["VOIDFALL_READY"] = "Voidfall Ready",
