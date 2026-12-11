@@ -83,8 +83,13 @@ Each bar (Primary & Secondary) has its own configuration:
 *   🖼 Multiple **bar textures**, **backgrounds**, and **border styles**
 *   🎯 Text alignment (Left / Center / Right), Font, Size
 *   🎨 All the resources color are editable; color swatches remain usable when their bar or glow is disabled.
-*   Color settings are ordered by **General Colors** (Health first, followed by resources shared across classes), then one section per class. Class sections list shared settings first, followed by specialization order and primary, secondary, then tertiary resources. Spec-specific entries start with the localized specialization name. Hero-talent settings follow all spec-specific entries and start with the hero talent name (e.g. Annihilator); outline colors are labeled Glow. Color swatches sit to the right of the labels with extra spacing to prevent overlap.
+*   Color settings are ordered by **General Colors** (Health first, followed by resources shared across classes), then one section per class. Class sections list shared settings first, followed by specialization order and primary, secondary, then tertiary resources. Spec-specific entries start with the localized specialization name. Hero-talent settings follow all spec-specific entries and start with the hero talent name (e.g. Annihilator). Color swatches sit to the right of the labels with extra spacing to prevent overlap.
 *   ⭐ Support for LibSharedMedia-3.0
+
+#### Color setting labels
+
+*   **Glow** sets the color and opacity of an outline that appears around the bar when the named effect is active or the ability becomes available. For example, the Reaver's Glaive glow appears when Reaver's Glaive replaces Throw Glaive.
+*   **Threshold** sets the color and opacity of a marker at a fixed resource amount. The Devourer Voidfall bar's **Void Ray (Threshold)** marker sits at 2 of 3 stacks. Its checkbox shows or hides the marker.
 
 #### **Behavior**
 
