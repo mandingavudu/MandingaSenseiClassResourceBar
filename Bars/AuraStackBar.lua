@@ -11,7 +11,6 @@ local GROUND_SOULS_AURA_ID = 203981
 local VOID_GROUND_SOULS_AURA_ID = 1245577
 local ART_OF_THE_GLAIVE_SEGMENT_LIMIT = 10
 local groundSoulAuras = { [GROUND_SOULS_AURA_ID] = true, [VOID_GROUND_SOULS_AURA_ID] = true }
-local groundSoulColor = { r = 0.52, g = 0.52, b = 0.52 }
 
 local fillEdges = {
     HORIZONTAL = { start = "LEFT", finish = "RIGHT" },
@@ -290,23 +289,21 @@ local function addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, l
     return fillTexture
 end
 
-local function addArtOfTheGlaiveLayers(container, anchor, mask, maximum, segments, consumedTexture, overflowColor)
+local function addArtOfTheGlaiveLayers(container, anchor, mask, maximum, segments, overflowColor, groundSoulColor)
     local barsWide = maximum / segments
-    if overflowColor then
-        -- Offset the 20-stack fill by one bar so only stacks 11–20 enter the visible area.
-        consumedTexture = addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, {
-            name = "artOfTheGlaiveOverflow", auraIDs = { [ART_OF_THE_GLAIVE_AURA_ID] = true },
-            color = overflowColor, offset = -1,
-        })
-        addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, {
-            name = "groundSoulOverflow", auraIDs = groundSoulAuras, color = groundSoulColor,
-            after = consumedTexture, offset = 0,
-        })
-    end
-    -- Both previews follow the consumed fill edge. Vengeance shows one clipped preview per lap.
+    -- Offset the 20-stack fill by one bar so only stacks 11–20 enter the visible area.
+    local consumedTexture = addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, {
+        name = "artOfTheGlaiveOverflow", auraIDs = { [ART_OF_THE_GLAIVE_AURA_ID] = true },
+        color = overflowColor, offset = -1,
+    })
+    -- Both previews follow the consumed fill edge, with one clipped preview per lap.
+    addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, {
+        name = "groundSoulOverflow", auraIDs = groundSoulAuras, color = groundSoulColor,
+        after = consumedTexture, offset = 0,
+    })
     addGlaiveStackLayer(container, anchor, mask, maximum, barsWide, {
         name = "groundSoulPreview", auraIDs = groundSoulAuras, color = groundSoulColor,
-        after = consumedTexture, offset = overflowColor and 1 or 0,
+        after = consumedTexture, offset = 1,
     })
 end
 
@@ -430,10 +427,12 @@ function AuraStackBar:Update(bar, layoutName)
     local strata = bar.Frame:GetFrameStrata()
     local level = bar.StatusBar:GetFrameLevel()
     bar.BorderFrame:SetFrameLevel(level + 2)
+    local groundSoulColor
     local glowColor
     local overflowColor
     if artOfTheGlaive and maximum > fillMaximum then
         overflowColor = addonTable:GetOverrideResourceColor("ART_OF_THE_GLAIVE_OVERFLOW")
+        groundSoulColor = addonTable:GetOverrideResourceColor("ART_OF_THE_GLAIVE_GROUND_SOULS")
     elseif voidfall then
         glowColor = addonTable:GetOverrideResourceColor("GLOW_VOIDFALL")
     elseif rollTheBones and addonTable:IsTertiaryGlowEnabled("GLOW_ROLL_THE_BONES") then
@@ -456,6 +455,12 @@ function AuraStackBar:Update(bar, layoutName)
         for _, channel in ipairs({"r", "g", "b", "a"}) do
             values[#values + 1] = layerColor[channel] or 1
         end
+    end
+    if groundSoulColor then
+        values[#values + 1] = groundSoulColor.r
+        values[#values + 1] = groundSoulColor.g
+        values[#values + 1] = groundSoulColor.b
+        values[#values + 1] = groundSoulColor.a or 1
     end
     local key = table.concat(values, ":")
     if bar._auraStackKey == key then return end
@@ -503,7 +508,6 @@ function AuraStackBar:Update(bar, layoutName)
         local phases = rollTheBones and rollTheBonesPhases or voidfall and {
             { id = 1256301 }, { id = 1256302, value = maximum, glow = true },
         } or { { id = auraID } }
-        local consumedTexture
         for index, phase in ipairs(phases) do
         container:AddAuraSlot("resourceStacks" .. index, "HELPFUL|PLAYER", {
             candidateFilters = { includeSpellIDs = { [phase.id] = true } },
@@ -522,11 +526,10 @@ function AuraStackBar:Update(bar, layoutName)
                 fill:SetStatusBarColor(r, g, b, a)
                 fill:SetOrientation(orientation)
                 fill:SetReverseFill(reverse)
-                local fillTexture = maskStackFill(fill, bar.StatusBar, mask)
+                maskStackFill(fill, bar.StatusBar, mask)
                 if artOfTheGlaive then
                     fill:SetMinMaxValues(0, fillMaximum)
                     fill:SetValue(0)
-                    consumedTexture = fillTexture
                 end
                 if phase.value then
                     fill:SetMinMaxValues(0, maximum)
@@ -559,8 +562,8 @@ function AuraStackBar:Update(bar, layoutName)
             end,
         })
         end
-        if consumedTexture then
-            addArtOfTheGlaiveLayers(container, bar.StatusBar, mask, maximum, fillMaximum, consumedTexture, overflowColor)
+        if initialized and overflowColor then
+            addArtOfTheGlaiveLayers(container, bar.StatusBar, mask, maximum, fillMaximum, overflowColor, groundSoulColor)
         end
         -- Register aura events only after slots exist and the container is enabled.
         container:SetEnabled(true)
