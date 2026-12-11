@@ -3,6 +3,7 @@ local _, addonTable = ...
 local AuraStackBar = {}
 addonTable.AuraStackBar = AuraStackBar
 AuraStackBar.GROUND_SOUL_MAX = 10
+AuraStackBar.VENGEANCE_SOUL_MAX = 6
 
 local KEEP_IT_ROLLING_SPELL_ID = 381989
 local ART_OF_THE_GLAIVE_AURA_ID = 444661
@@ -45,6 +46,9 @@ local function getTextBinding(bar, template, resource, maximum, precision)
     local duration = resource == "SHIELD_OF_THE_RIGHTEOUS"
     local components = {}
     local format = template:gsub("%%", "%%%%"):gsub("%[.-%]", function(tag)
+        if tag == "[percent]" and resource == "SOUL_FRAGMENTS_VENGEANCE" then
+            return ""
+        end
         if tag == "[current]" or tag == "[percent]" then
             local percent = tag == "[percent]"
             components[#components + 1] = {
@@ -65,11 +69,58 @@ local function restricted()
     return InCombatLockdown() or (C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret())
 end
 
+function AuraStackBar:CanBindResource(resource)
+    return C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("CustomAuraContainerTemplate")
+        and (resource == "ROLL_THE_BONES" or C_StringUtil and C_StringUtil.CreateNumericRuleFormatter)
+end
+
 local function retire(container)
     if container then
         container:Hide()
         container:SetEnabled(false)
     end
+end
+
+local function hideZeroTextLayer(layer)
+    if layer and layer.frame:IsShown() then
+        layer.frame:Hide()
+        layer.frame:SetIsFrameBuffer(false)
+    end
+end
+
+local function createVengeanceZeroTextLayer(bar, text, fontSize, createText)
+    if not (bar.Frame.SetIsFrameBuffer and bar.Frame.SetFlattensRenderLayers) then return end
+
+    local anchor = bar.TextFrame
+    local padding = fontSize + 4
+    local width, height = anchor:GetSize()
+    local frame = CreateFrame("Frame", nil, bar.Frame)
+    frame:Hide()
+    frame:SetPoint("CENTER", anchor, "CENTER")
+    frame:SetSize(width + 2 * padding, height + 2 * padding)
+    frame:SetFrameLevel(bar.BorderFrame:GetFrameLevel() + 1)
+    frame:SetFlattensRenderLayers(true)
+    createText(frame, anchor):SetText(text)
+
+    local container = CreateFrame("AuraContainer", nil, frame, "CustomAuraContainerTemplate")
+    container:SetPoint("CENTER", frame, "CENTER")
+    container:AddAuraSlot("clearVengeanceZeroText", "HELPFUL|PLAYER", {
+        candidateFilters = { includeSpellIDs = { [GROUND_SOULS_AURA_ID] = true } },
+        initializeFrame = function(button)
+            button:SetAllPoints(frame)
+            button:SetFrameLevel(frame:GetFrameLevel() + 1)
+            if button.SetMouseMotionEnabled then button:SetMouseMotionEnabled(false) end
+
+            -- Clear only the zero text's framebuffer whenever the aura is shown.
+            local cover = button:CreateTexture(nil, "OVERLAY")
+            cover:SetAllPoints(button)
+            cover:SetColorTexture(0, 0, 0, 0)
+            cover:SetBlendMode("DISABLE")
+        end,
+    })
+    container:SetEnabled(true)
+    container:SetUnit("player")
+    return { frame = frame, container = container }
 end
 
 -- The spell overlay signal remains readable during combat. Outside restrictions,
@@ -327,6 +378,7 @@ function AuraStackBar:Update(bar, layoutName)
     bar.StatusBar:SetAlpha(0)
     bar.TextValue:SetText("")
     local resource = bar:GetResource()
+    local vengeanceSouls = resource == "SOUL_FRAGMENTS_VENGEANCE"
     local artOfTheGlaive = resource == "ART_OF_THE_GLAIVE"
     if artOfTheGlaive then
         updateReaversGlaiveGlow(bar)
@@ -359,14 +411,18 @@ function AuraStackBar:Update(bar, layoutName)
     local rollTheBones = resource == "ROLL_THE_BONES"
     local fourSegments = resource == "COUP_DE_GRACE" or rollTheBones
     local voidfall = resource == "VOIDFALL"
-    local stackDividers = boneShield or lesserGhouls or voidfall or artOfTheGlaive or fourSegments
+    local stackDividers = boneShield or lesserGhouls or voidfall or artOfTheGlaive or fourSegments or vengeanceSouls
     local maximum = artOfTheGlaive and bar:GetResourceValue(resource)
+        or vengeanceSouls and self.VENGEANCE_SOUL_MAX
         or boneShield and self:GetBoneShieldMax() or lesserGhouls and 8 or voidfall and 3 or fourSegments and 4 or self.GROUND_SOUL_MAX
     local fillMaximum = artOfTheGlaive and self:GetArtOfTheGlaiveSegments(maximum) or maximum
     local fixedStackText = voidfall or artOfTheGlaive
     local template = fixedStackText and "[current]/[max]" or bar:GetTextFormat(data, resource)
     local precision = not fixedStackText and data.textPrecision and math.max(0, #data.textPrecision - 3) or 0
     local showText = data.showText == true
+    local smoothProgress = data.smoothProgress
+    if smoothProgress == nil then smoothProgress = defaults.smoothProgress end
+    local interpolation = vengeanceSouls and smoothProgress and Enum.StatusBarInterpolation.ExponentialEaseOut or nil
     local style = addonTable.maskAndBorderStyles[data.maskAndBorderStyle or defaults.maskAndBorderStyle]
     local mask = style and style.mask or [[Interface\AddOns\MandingaSenseiClassResourceBar\Textures\Specials\white.png]]
     local orientation = bar.StatusBar:GetOrientation()
@@ -394,7 +450,7 @@ function AuraStackBar:Update(bar, layoutName)
     -- disabling the previous container so it no longer receives aura events.
     local values = {width, height, font or "", size or 0, flags or "", r, g, b, a,
         tr, tg, tb, ta, texture or "", align, template, precision, tostring(showText), mask,
-        orientation, tostring(reverse), strata, level, resource, maximum}
+        orientation, tostring(reverse), strata, level, resource, maximum, interpolation or 0}
     local layerColor = overflowColor or glowColor
     if layerColor then
         for _, channel in ipairs({"r", "g", "b", "a"}) do
@@ -403,9 +459,7 @@ function AuraStackBar:Update(bar, layoutName)
     end
     local key = table.concat(values, ":")
     if bar._auraStackKey == key then return end
-    if not (C_XMLUtil and C_XMLUtil.GetTemplateInfo
-        and C_XMLUtil.GetTemplateInfo("CustomAuraContainerTemplate")
-        and (rollTheBones or C_StringUtil and C_StringUtil.CreateNumericRuleFormatter)) then
+    if not self:CanBindResource(resource) then
         if not bar._auraStackWarning then
             bar._auraStackWarning = true
             print("MandingaSenseiClassResourceBar: aura stack bars require the client aura-binding APIs.")
@@ -413,20 +467,38 @@ function AuraStackBar:Update(bar, layoutName)
         return
     end
 
+    local function createText(parent, anchor)
+        local text = parent:CreateFontString(nil, "OVERLAY")
+        text:SetFont(font, size, flags)
+        text:SetTextColor(tr, tg, tb, ta)
+        text:SetShadowColor(0, 0, 0, 0.8)
+        text:SetShadowOffset(1, -1)
+        text:SetJustifyH((align == "LEFT" or align == "RIGHT") and align or "CENTER")
+        local x = align == "LEFT" and 4 or align == "RIGHT" and -4 or 0
+        local y = align == "TOP" and 4 or align == "BOTTOM" and -4 or 0
+        text:SetPoint(align, anchor, align, x, y)
+        return text
+    end
+
     local container
+    local zeroText
     local initialized = false
     local ok, err = pcall(function()
         local formatter
         if not rollTheBones and showText then
-            formatter = C_StringUtil.CreateNumericRuleFormatter()
-            formatter:SetBreakpoints({getTextBinding(bar, template, resource, maximum, precision)})
+            local binding = getTextBinding(bar, template, resource, maximum, precision)
+            if not vengeanceSouls or binding.format ~= "" then
+                formatter = C_StringUtil.CreateNumericRuleFormatter()
+                formatter:SetBreakpoints({binding})
+                if vengeanceSouls then zeroText = formatter:FormatNumber(0) end
+            end
         end
         container = CreateFrame("AuraContainer", nil, bar.Frame, "CustomAuraContainerTemplate")
         container:SetPoint("TOPLEFT", bar.StatusBar, "TOPLEFT")
         container:SetSize(width, height)
         container:SetFrameStrata(strata)
         container:SetFrameLevel(level)
-        local auraID = artOfTheGlaive and ART_OF_THE_GLAIVE_AURA_ID or boneShield and 195181
+        local auraID = artOfTheGlaive and ART_OF_THE_GLAIVE_AURA_ID or vengeanceSouls and GROUND_SOULS_AURA_ID or boneShield and 195181
             or lesserGhouls and 1254252 or resource == "COUP_DE_GRACE" and 441786 or VOID_GROUND_SOULS_AURA_ID
         local phases = rollTheBones and rollTheBonesPhases or voidfall and {
             { id = 1256301 }, { id = 1256302, value = maximum, glow = true },
@@ -460,27 +532,19 @@ function AuraStackBar:Update(bar, layoutName)
                     fill:SetMinMaxValues(0, maximum)
                     fill:SetValue(phase.value)
                 else
-                    button:SetApplicationBar(fill, { maxApplications = fillMaximum })
+                    button:SetApplicationBar(fill, { maxApplications = fillMaximum, interpolation = interpolation })
                 end
                 if showGlow then
                     createAuraGlow(button, bar.StatusBar, level + 3, glowColor)
                 end
 
-                if showText then
+                if showText and (phase.value or formatter) then
                     local textFrame = CreateFrame("Frame", nil, button)
                     textFrame:SetAllPoints(bar.TextFrame)
                     textFrame:SetFrameLevel(math.max(bar.TextFrame:GetFrameLevel() + 2,
                         stackDividers and (bar.BorderFrame:GetFrameLevel() + 1)
                             or (bar._groundSoulIndicators.glow:GetFrameLevel() + 1)))
-                    local text = textFrame:CreateFontString(nil, "OVERLAY")
-                    text:SetFont(font, size, flags)
-                    text:SetTextColor(tr, tg, tb, ta)
-                    text:SetShadowColor(0, 0, 0, 0.8)
-                    text:SetShadowOffset(1, -1)
-                    text:SetJustifyH((align == "LEFT" or align == "RIGHT") and align or "CENTER")
-                    local x = align == "LEFT" and 4 or align == "RIGHT" and -4 or 0
-                    local y = align == "TOP" and 4 or align == "BOTTOM" and -4 or 0
-                    text:SetPoint(align, textFrame, align, x, y)
+                    local text = createText(textFrame, textFrame)
                     if phase.value then
                         local tags = bar:GetTagValues(resource, maximum, phase.value, precision)
                         local value = template:gsub("%[.-%]", function(tag)
@@ -514,6 +578,16 @@ function AuraStackBar:Update(bar, layoutName)
     end
     retire(bar._auraStackContainer)
     bar._auraStackContainer = container
+    local oldZeroLayer = bar._vengeanceZeroTextLayer
+    if oldZeroLayer then
+        hideZeroTextLayer(oldZeroLayer)
+        retire(oldZeroLayer.container)
+        bar._vengeanceZeroTextLayer = nil
+    end
+    if zeroText and zeroText ~= "" then
+        local zeroOK, zeroLayer = pcall(createVengeanceZeroTextLayer, bar, zeroText, size, createText)
+        if zeroOK then bar._vengeanceZeroTextLayer = zeroLayer end
+    end
     if bar._rollTheBonesGlow then
         retire(bar._rollTheBonesGlow.container)
         bar._rollTheBonesGlow.frame:Hide()
@@ -528,6 +602,7 @@ function AuraStackBar:Hide(bar)
     if bar._auraStackContainer then bar._auraStackContainer:Hide() end
     if bar._rollTheBonesGlow then bar._rollTheBonesGlow.frame:Hide() end
     if bar._reaversGlaiveGlow then bar._reaversGlaiveGlow:Hide() end
+    hideZeroTextLayer(bar._vengeanceZeroTextLayer)
 end
 
 function AuraStackBar:Show(bar)
@@ -536,4 +611,10 @@ function AuraStackBar:Show(bar)
     end
     if bar._auraStackContainer then bar._auraStackContainer:Show() end
     if bar._rollTheBonesGlow then bar._rollTheBonesGlow.frame:Show() end
+    local zeroLayer = bar._vengeanceZeroTextLayer
+    if zeroLayer and not zeroLayer.frame:IsShown() then
+        zeroLayer.frame:SetIsFrameBuffer(true)
+        zeroLayer.frame:Show()
+        zeroLayer.container:UpdateAllAuras()
+    end
 end

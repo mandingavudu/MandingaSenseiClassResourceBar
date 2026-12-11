@@ -20,12 +20,23 @@ function SecondaryResourceBarMixin:OnEvent(event, ...)
 end
 
 function SecondaryResourceBarMixin:UpdateDisplay(layoutName, force)
-    addonTable.PowerBarMixin.UpdateDisplay(self, layoutName, force)
-    if self:GetResource() ~= "STAGGER" then
+    local resource = self:GetResource()
+    local auraStackBar = addonTable.AuraStackBar
+    if resource == "SOUL_FRAGMENTS_VENGEANCE" and (self._auraStackContainer or auraStackBar:CanBindResource(resource)) then
+        auraStackBar:Update(self, layoutName)
+        auraStackBar:Show(self)
+    else
+        if self._auraStackContainer and self._auraStackContainer:IsShown() then
+            auraStackBar:Hide(self)
+            self.StatusBar:SetAlpha(1)
+        end
+        addonTable.PowerBarMixin.UpdateDisplay(self, layoutName, force)
+    end
+    if resource ~= "STAGGER" then
         addonTable.StaggerOverflow:Hide(self)
     end
     local marker = self._voidMetaMarker
-    if self:GetResource() ~= "SOUL_FRAGMENTS"
+    if resource ~= "SOUL_FRAGMENTS"
         or not C_UnitAuras.GetPlayerAuraBySpellID(1217607) then
         if marker then marker:Hide() end
         return
@@ -138,10 +149,12 @@ function SecondaryResourceBarMixin:GetResourceValue(resource)
     end
 
     if resource == "SOUL_FRAGMENTS_VENGEANCE" then
-        local current = C_Spell.GetSpellCastCount(228477) or 0 -- Soul Cleave
-        local max = 6
-
-        return max, current
+        -- Older clients use Soul Cleave's cast count when aura bindings are unavailable.
+        local current = C_Spell.GetSpellCastCount(228477) or 0
+        if issecretvalue(current) and hassecrettag and not hassecrettag(current, Enum.SecretTag.Quantity) then
+            current = 0
+        end
+        return addonTable.AuraStackBar.VENGEANCE_SOUL_MAX, current
     end
 
     if resource == "SOUL_FRAGMENTS" then
