@@ -235,7 +235,6 @@ addonTable.RegisteredBar.TertiaryResourceBar = {
         y = -80,
         useResourceAtlas = false,
         showTicks = select(2, UnitClass("player")) == "DEATHKNIGHT"
-            or select(2, UnitClass("player")) == "PALADIN"
             or select(2, UnitClass("player")) == "ROGUE",
         tickColor = {r = 0, g = 0, b = 0, a = 1},
         tickThickness = 1,
@@ -338,8 +337,9 @@ addonTable.RegisteredBar.TertiaryResourceBar = {
                 end,
             },
         }
-        if select(2, UnitClass("player")) == "DEMONHUNTER" and bar:GetConfig().frameName ~= "QuaternaryResourceBar" then
-            -- Devourer's ground souls use a continuous bar.
+        local playerClass = select(2, UnitClass("player"))
+        if (playerClass == "DEMONHUNTER" or playerClass == "PALADIN") and bar:GetConfig().frameName ~= "QuaternaryResourceBar" then
+            -- Devourer's ground souls and Shield of the Righteous use continuous bars.
             for _ = 1, 3 do table.remove(settings, 1) end
         end
         return settings
