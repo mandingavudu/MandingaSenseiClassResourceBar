@@ -79,6 +79,7 @@ local ClassColors = {
         -- Hero-talent settings follow all specialization-specific entries.
         entry(spell(442290, "Art of the Glaive"), "ART_OF_THE_GLAIVE", nil, false, L["ALDRACHI_REAVER"]),
         entry(spell(442290, "Art of the Glaive") .. " > 10", "ART_OF_THE_GLAIVE_OVERFLOW", 581, false, L["ALDRACHI_REAVER"]),
+        entry(L["COLOR_GROUND_SOUL_FRAGMENTS"], "ART_OF_THE_GLAIVE_GROUND_SOULS", 581, false, L["ALDRACHI_REAVER"]),
         entry(spell(442294, "Reaver's Glaive"), "GLOW_REAVERS_GLAIVE", nil, true, L["ALDRACHI_REAVER"]),
         entry(spell(1253304, "Voidfall"), "VOIDFALL", nil, false, L["ANNIHILATOR"]),
         entry(L["VOIDFALL_DIVIDER"], "VOIDFALL_DIVIDER", nil, false, L["ANNIHILATOR"]),
